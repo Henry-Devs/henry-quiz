@@ -1,2 +1,7 @@
 .vercel
 .env*
+
+# Local de Claude Code (no va al repo)
+.claude/settings.local.json
+.claude/worktrees/
+.claude/checkpoints-draft/
