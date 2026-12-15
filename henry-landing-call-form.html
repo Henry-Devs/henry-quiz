@@ -106,6 +106,23 @@ nav{background:var(--white);padding:14px 32px;display:flex;align-items:center;ju
 .cta-sub{font-size:1rem;color:#999;line-height:1.7;max-width:480px;margin:0 auto 32px;}
 .btn-cta{background:var(--yellow);color:var(--black);border:none;padding:18px 52px;border-radius:10px;font-family:'Barlow',sans-serif;font-size:15px;font-weight:800;cursor:pointer;transition:all 0.2s;text-decoration:none;display:inline-block;text-transform:uppercase;letter-spacing:0.04em;}
 .btn-cta:hover{transform:translateY(-3px);box-shadow:0 12px 44px rgba(245,230,66,0.4);}
+.btn-next:disabled{opacity:0.65;cursor:default;transform:none;}
+
+/* REUNION YA (GRO-1174): la oferta y la espera, sobre la misma card del CTA. */
+.ry-actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;}
+.btn-cta-alt{background:transparent;color:var(--white);border:1.5px solid #444;padding:18px 36px;border-radius:10px;font-family:'Barlow',sans-serif;font-size:15px;font-weight:800;cursor:pointer;transition:border-color 0.2s;text-decoration:none;display:inline-block;text-transform:uppercase;letter-spacing:0.04em;}
+.btn-cta-alt:hover{border-color:var(--white);}
+.ry-reloj{font-family:'Barlow Condensed',sans-serif;font-size:clamp(3.2rem,10vw,4.6rem);font-weight:800;line-height:1;color:var(--yellow);font-variant-numeric:tabular-nums;margin:10px 0 28px;}
+.ry-link{display:flex;gap:8px;max-width:460px;margin:0 auto;}
+.ry-link[hidden]{display:none;}
+.ry-link-url{flex:1;min-width:0;background:#1C1C1C;border:1.5px solid #333;border-radius:10px;padding:12px 14px;color:var(--white);font-family:'Barlow',sans-serif;font-size:14px;}
+.ry-link-url:focus{outline:none;border-color:var(--yellow);}
+.ry-copiar{background:var(--yellow);color:var(--black);border:none;border-radius:10px;padding:0 18px;font-family:'Barlow',sans-serif;font-size:13px;font-weight:800;cursor:pointer;text-transform:uppercase;letter-spacing:0.04em;white-space:nowrap;}
+@media (max-width:520px){
+  .ry-actions>*{width:100%;}
+  .ry-link{flex-direction:column;}
+  .ry-copiar{padding:13px 18px;}
+}
 @media (max-width:900px){
   .welcome-outer{max-width:640px;}
   .welcome-grid{grid-template-columns:1fr;gap:16px;}
@@ -226,6 +243,33 @@ nav{background:var(--white);padding:14px 32px;display:flex;align-items:center;ju
   </div>
 </div>
 
+<!-- Reunion ya (GRO-1174): solo aparecen si el servicio contesta que hay un asesor libre. -->
+<div class="screen" id="screen-offer">
+  <div class="cta-outer">
+    <div class="cta-card">
+      <h2 class="cta-title">Hay un asesor libre<br><span class="hl">ahora mismo</span></h2>
+      <p class="cta-sub">¿Querés hablar ya por videollamada?</p>
+      <div class="ry-actions">
+        <button type="button" class="btn-cta" id="ry-si">Hablar ahora</button>
+        <a href="#" class="btn-cta-alt" id="ry-agenda" target="_blank" rel="noopener">Prefiero agendar</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="screen" id="screen-wait">
+  <div class="cta-outer">
+    <div class="cta-card">
+      <h2 class="cta-title">Tu asesor se está<br><span class="hl">conectando…</span></h2>
+      <div class="ry-reloj" id="ry-reloj" role="timer">10:00</div>
+      <div class="ry-link" id="ry-link-box" hidden>
+        <input class="ry-link-url" id="ry-link" type="text" readonly aria-label="Link de la reunión">
+        <button type="button" class="ry-copiar" id="ry-copiar">Copiar link</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 function getUTMs() {
   var p = new URLSearchParams(window.location.search);
@@ -300,9 +344,14 @@ var answers = {};
 var selectedOptions = [];
 var otraText = '';
 
+function mostrarPantalla(id) {
+  var activas = document.querySelectorAll('.screen.active');
+  for (var i = 0; i < activas.length; i++) activas[i].classList.remove('active');
+  document.getElementById(id).classList.add('active');
+}
+
 function startFlow() {
-  document.getElementById('screen-welcome').classList.remove('active');
-  document.getElementById('screen-question').classList.add('active');
+  mostrarPantalla('screen-question');
   renderQuestion();
 }
 
@@ -395,17 +444,26 @@ function saveCurrentAnswer() {
 }
 
 function nextStep() {
+  if (current >= questions.length) return;
   saveCurrentAnswer();
   current++;
   if (current >= questions.length) {
-    showCTA();
+    terminar();
   } else {
     renderQuestion();
   }
 }
 
+/* Al final, las respuestas van a HubSpot y, en paralelo, se pregunta si hay un
+   asesor libre para hablar ya (GRO-1174). Sin oferta, la agenda de siempre. */
+function terminar() {
+  if (typeof window.guardarRespuestas === 'function') window.guardarRespuestas(answers);
+  if (typeof window.reunionYa === 'function') window.reunionYa(answers, showCTA);
+  else showCTA();
+}
+
 function goBack() {
-  if (current === 0) return;
+  if (current === 0 || current >= questions.length) return;
   saveCurrentAnswer();
   current--;
   renderQuestion();
@@ -418,9 +476,7 @@ function goForward() {
 
 
 function showCTA() {
-  if (typeof window.guardarRespuestas === 'function') window.guardarRespuestas(answers);
-  document.getElementById('screen-question').classList.remove('active');
-  document.getElementById('screen-cta').classList.add('active');
+  mostrarPantalla('screen-cta');
   document.getElementById('progress-bar').style.width = '100%';
   document.getElementById('cta-final-btn').href = buildMeetingURL();
 }
@@ -559,6 +615,147 @@ function showCTA() {
     if (hutk) payload.context.hutk = hutk;
     fetch(URL_HS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
   }
+
+  /* GRO-1174: "reunion ya". Si hay un asesor libre, el servicio lo reserva 2
+     minutos y la landing le ofrece al lead hablar ya por Meet. El contrato esta
+     en henry-marketing, infra/49. Regla: el servicio nunca bloquea el flujo;
+     cualquier error, demora o "no" termina en la agenda de siempre (seguir).
+     Solo acepta pedidos desde recursos.soyhenry.com (CORS): en una preview o
+     en local siempre cae a la agenda. */
+  var RY = 'https://reunion-ya-899375232158.us-central1.run.app';
+  var RESERVA_MS = 115000; // la reserva dura 2 min desde la consulta; se suelta un poco antes
+  var ESPERA_MS = 600000;  // el servidor da 10 min para que entre el asesor
+
+  /* text/plain evita el preflight de CORS: el servidor lee el JSON igual. */
+  function ry(ruta, cuerpo, ms) {
+    var ctrl = window.AbortController ? new AbortController() : null;
+    return Promise.race([
+      fetch(RY + ruta, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: JSON.stringify(cuerpo),
+        signal: ctrl ? ctrl.signal : undefined
+      }).then(function (r) { return r.json(); }),
+      new Promise(function (_, no) {
+        setTimeout(function () { if (ctrl) ctrl.abort(); no(new Error('timeout')); }, ms);
+      })
+    ]);
+  }
+
+  /* Suelta la reserva sin esperar respuesta: el lead ya va a la agenda. */
+  function soltar(id) {
+    fetch(RY + '/decidir', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify({ oferta_id: id, decision: 'agenda' }),
+      keepalive: true
+    }).catch(function () {});
+  }
+
+  function dosDigitos(n) { return (n < 10 ? '0' : '') + n; }
+
+  window.reunionYa = function (respuestas, seguir) {
+    /* Sin el envio a HubSpot (camino de "segui igual") no hay lead capturado. */
+    if (!identidad) return seguir();
+
+    var sig = document.getElementById('btn-next');
+    sig.disabled = true;
+    sig.textContent = 'Enviando...';
+    ['arrow-prev', 'arrow-next', 'btn-prev-bottom'].forEach(function (id) {
+      document.getElementById(id).disabled = true;
+    });
+
+    /* Le llegan al asesor en la descripcion de la reunion; el cuerpo admite 4 KB. */
+    var r = {};
+    for (var k in respuestas) {
+      var a = respuestas[k];
+      if (a && a.answers && a.answers.length) r[a.question] = a.answers.join(' | ').slice(0, 500);
+    }
+
+    var t0 = Date.now();
+    ry('/consultar', { email: valor('in-email'), whatsapp: telefono(), respuestas: r }, 3000)
+      .then(function (j) { return j && j.ofrecer === true && j.oferta_id ? j.oferta_id : null; },
+            function () { return null; })
+      .then(function (id) { if (id) ofrecer(id, t0, seguir); else seguir(); });
+  };
+
+  function ofrecer(id, t0, seguir) {
+    var vence = setTimeout(function () { soltar(id); seguir(); },
+                           Math.max(0, RESERVA_MS - (Date.now() - t0)));
+
+    var agenda = document.getElementById('ry-agenda');
+    agenda.href = buildMeetingURL();
+    /* El link abre la agenda en otra pestana, como el CTA de siempre. */
+    agenda.onclick = function () { clearTimeout(vence); soltar(id); seguir(); };
+
+    document.getElementById('ry-si').onclick = function () {
+      clearTimeout(vence);
+      mostrarPantalla('screen-wait');
+      ry('/decidir', { oferta_id: id, decision: 'si' }, 10000)
+        .then(function (j) { return j && j.ok && j.meet_link ? j.meet_link : null; },
+              function () { return null; })
+        .then(function (link) { if (link) esperar(id, link, seguir); else seguir(); });
+    };
+
+    mostrarPantalla('screen-offer');
+    document.getElementById('progress-bar').style.width = '100%';
+  }
+
+  /* Cuenta regresiva y /estado cada 4 s. Manda el servidor: si a los 10 min y
+     15 s no contesto "agenda", la landing va a la agenda igual. */
+  function esperar(id, link, seguir) {
+    var input = document.getElementById('ry-link');
+    input.value = link.replace(/^https?:\/\//, ''); // entra entero en un telefono
+    input.dataset.link = link;
+    document.getElementById('ry-link-box').hidden = false;
+
+    var fin = Date.now() + ESPERA_MS;
+    var reloj = document.getElementById('ry-reloj');
+    function mostrarReloj() {
+      var s = Math.max(0, Math.round((fin - Date.now()) / 1000));
+      reloj.textContent = dosDigitos(Math.floor(s / 60)) + ':' + dosDigitos(s % 60);
+    }
+    mostrarReloj();
+    var tic = setInterval(mostrarReloj, 1000);
+
+    var listo = false;
+    function salir(meet) {
+      if (listo) return;
+      listo = true;
+      clearInterval(tic);
+      clearInterval(poll);
+      if (meet) window.location.assign(meet);
+      else seguir();
+    }
+
+    var poll = setInterval(function () {
+      if (Date.now() > fin + 15000) return salir();
+      fetch(RY + '/estado?oferta_id=' + encodeURIComponent(id)).then(function (r) {
+        if (r.status === 404) return salir();
+        if (!r.ok) return; // 429 o caida: se reintenta en 4 s
+        return r.json().then(function (j) {
+          if (j.estado === 'entro') salir(j.meet_link || link);
+          else if (j.estado === 'agenda') salir();
+        });
+      }).catch(function () {});
+    }, 4000);
+  }
+
+  /* El link queda a mano por si el lead cierra la pestana: no le llega por mail. */
+  document.getElementById('ry-copiar').addEventListener('click', function () {
+    var b = this;
+    var input = document.getElementById('ry-link');
+    var copia = navigator.clipboard ? navigator.clipboard.writeText(input.dataset.link) : Promise.reject();
+    copia.then(function () { b.textContent = 'Copiado'; },
+               function () {
+                 /* Sin permiso para la API nueva: el link queda seleccionado igual. */
+                 input.select();
+                 var ok = false;
+                 try { ok = document.execCommand('copy'); } catch (e) {}
+                 b.textContent = ok ? 'Copiado' : 'No se pudo copiar';
+               })
+      .then(function () { setTimeout(function () { b.textContent = 'Copiar link'; }, 1600); });
+  });
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
