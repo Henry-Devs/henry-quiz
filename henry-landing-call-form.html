@@ -899,9 +899,45 @@ function showCTA() {
 
   function dosDigitos(n) { return (n < 10 ? '0' : '') + n; }
 
+  /* GRO-1181: la oferta se prende y se apaga desde GrowthBook (organizacion Henry,
+     proyecto Landing, flag `reunion-ya`): apagada en produccion, prendida en develop y
+     staging. La clave del SDK sale del dominio. Se lee al cargar la pagina, asi que al
+     terminar las preguntas ya esta resuelta; si GrowthBook no responde, queda apagada y
+     la landing sigue con la agenda de siempre. */
+  var GROWTHBOOK = 'https://cdn.growthbook.io/api/features/';
+  var CLAVES_GB = {
+    produccion: 'sdk-i3R4QW1XkniKB0Py',
+    staging: 'sdk-fI4Fww4CapLNaP4Z',
+    develop: 'sdk-f4mNXJBRVuy0ij'
+  };
+  function claveGrowthBook() {
+    var h = window.location.hostname;
+    if (h === 'recursos.soyhenry.com') return CLAVES_GB.produccion;
+    if (h === 'localhost' || h === '127.0.0.1') return CLAVES_GB.develop;
+    return CLAVES_GB.staging; // las previews de Vercel
+  }
+  var reunionYaPrendida = new Promise(function (listo) {
+    setTimeout(function () { listo(false); }, 5000);
+    fetch(GROWTHBOOK + claveGrowthBook())
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (j) {
+        var flag = j && j.features && j.features['reunion-ya'];
+        /* shortcut: lee solo el valor por defecto del entorno; si el flag suma reglas
+           (porcentaje, targeting), queda apagado hasta cargar el SDK de GrowthBook. */
+        listo(!!flag && !(flag.rules && flag.rules.length) && flag.defaultValue === true);
+      }, function () { listo(false); });
+  });
+
   window.reunionYa = function (respuestas, seguir) {
     /* Sin el envio a HubSpot (camino de "segui igual") no hay lead capturado. */
     if (!identidad) return seguir();
+    reunionYaPrendida.then(function (prendida) {
+      if (prendida) consultarReunionYa(respuestas, seguir);
+      else seguir();
+    });
+  };
+
+  function consultarReunionYa(respuestas, seguir) {
 
     cargando(document.getElementById('btn-next'), true, 'Enviando...');
     ['arrow-prev', 'arrow-next', 'btn-prev-bottom'].forEach(function (id) {
@@ -920,7 +956,7 @@ function showCTA() {
       .then(function (j) { return j && j.ofrecer === true && j.oferta_id ? j.oferta_id : null; },
             function () { return null; })
       .then(function (id) { if (id) ofrecer(id, t0, seguir); else seguir(); });
-  };
+  }
 
   function ofrecer(id, t0, seguir) {
     var vence = setTimeout(function () { soltar(id); seguir(); },
