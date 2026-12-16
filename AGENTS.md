@@ -82,7 +82,7 @@ Antes de escribir una masterclass nueva en `masterclasses.json`:
 
 ## Ramas, commits y deploy
 
-- La rama base es `main`. Un agente trabaja en una rama y abre un PR, que lo revisa y mergea una persona. ⚠️ a confirmar: el CLAUDE.md anterior decía "commit y push a `main`", y buena parte del contenido entra así, pusheado directo por personas de contenido.
+- La rama base es `main`. Un agente trabaja en una rama y abre un PR; como el merge a `main` publica en producción, sigue el flujo de la Factory y siempre lo aprueba una persona. Las personas de contenido pueden seguir subiendo directo a `main`.
 - El PR completa la plantilla `.github/PULL_REQUEST_TEMPLATE.md`, que trae el checklist de masterclasses.
 - Commits: `type(scope): descripción en español, en minúscula`. El scope es la sección o el componente que cambia (`live`, `henry-live`, `masterclass`, `live-sessions`, `mail`, `landing-…`). Ejemplo: `feat(live): portadas nuevas de los 4 lives de enero 2027`.
 - Merge a `main` = deploy de producción en Vercel.
