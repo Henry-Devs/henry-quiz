@@ -35,23 +35,20 @@ git diff --name-status origin/main HEAD | node scripts/check-masterclasses-touch
   - Las masterclasses viejas sin `landing` en el JSON (todas con fecha pasada) siguen sirviendo su `landing-*.html` desde este repo, sin redirect en `vercel.json`. Son historial de lives que ya pasaron.
   - Agregarles un redirect es una tarea aparte. Se hace en `vercel.json`, con la regla de las masterclasses.
 
-### Regla dura: el form de HubSpot y los campos se piden antes de cargar
+### Datos que tiene que traer el pedido de una masterclass nueva
 
-Antes de escribir una masterclass nueva en `masterclasses.json`:
+Son datos de producto: no se infieren ni se copian de otra masterclass.
 
-1. **Pedí el form de HubSpot del live.** El form ID va en `landing.formId`.
-   - Cada form dispara sus propios mails en SendGrid. Sin `formId`, la landing usa el form genérico y no salen los mails de este live.
-   - Si la persona dice explícitamente que no tiene form propio, se sigue sin `formId`.
-   - **Nunca inventes un `formId` ni dejes el de otra masterclass.** Copiar una entrada copia también su `formId`: borralo o reemplazalo.
-   - Si no hay respuesta, cargá la masterclass sin `formId` y avisá que va a usar el form genérico.
-   - El form tiene que tener los mismos campos que `landing.hubspot`, más `masterclass_fecha_evento`.
-2. **Listá todos los campos en un solo mensaje**, incluidos los opcionales:
-   - obligatorios: `slug`, `nombre`, `desc`, `carrera`, `fecha` (con zona horaria), `fechaCorta`, `fechaLarga`, `hora`, `banner`, `speakers` (`nombre` y `rol`), `link`;
-   - opcionales: `tema`, `formato`, `duracionMin` (60 si no va) y, por speaker, `foto`, `bio` y `logo`;
-   - `landing`: `hubspot` (con `masterclass_nombre`), `formId`, `hero`, `bloques`, `grabaciones` (cuando haya video) y `pixelContentName`.
-
-   Lo que falte queda afuera y se informa al final, junto con el resultado del validador.
-3. En una Mission sin alguien a quien preguntar, lo que falta se anota en el PR. No se completa con datos de otra masterclass.
+- **El form de HubSpot del live (`landing.formId`).**
+  - Cada form dispara sus propios mails en SendGrid. Sin `formId`, la landing usa el form genérico y no salen los mails de este live.
+  - Si el pedido dice que no hay form propio, o no lo trae, la masterclass se carga sin `formId` y el PR dice que va a usar el form genérico.
+  - **Nunca un `formId` inventado ni el de otra masterclass.** Copiar una entrada copia también su `formId`: hay que borrarlo o reemplazarlo.
+  - El form tiene que tener los mismos campos que `landing.hubspot`, más `masterclass_fecha_evento`.
+- **Los campos:**
+  - obligatorios: `slug`, `nombre`, `desc`, `carrera`, `fecha` (con zona horaria), `fechaCorta`, `fechaLarga`, `hora`, `banner`, `speakers` (`nombre` y `rol`), `link`;
+  - opcionales: `tema`, `formato`, `duracionMin` (60 si no va) y, por speaker, `foto`, `bio` y `logo`;
+  - `landing`: `hubspot` (con `masterclass_nombre`), `formId`, `hero`, `bloques`, `grabaciones` (cuando haya video) y `pixelContentName`.
+- Lo que el pedido no trae queda afuera, y el PR lo lista junto con el resultado del validador.
 
 ### Reglas del JSON de masterclasses
 
@@ -82,16 +79,21 @@ Antes de escribir una masterclass nueva en `masterclasses.json`:
 
 ## Ramas, commits y deploy
 
-- La rama base es `main`. Un agente trabaja en una rama y abre un PR; como el merge a `main` publica en producción, sigue el flujo de la Factory y siempre lo aprueba una persona. Las personas de contenido pueden seguir subiendo directo a `main`.
+- La rama base es `main`. Los cambios de un agente entran por PR. `main` no tiene ruleset ni protección, y recibe también commits directos del equipo de contenido, así que avanza seguido. Quién aprueba y mergea lo define el Project en Factory.
+- Los PR se mergean con merge commit (`Merge pull request #N`).
+- Checks del PR: no hay checks requeridos.
+  - `validate` (validadores) y `reminder` corren según los archivos tocados.
+  - `Vercel` y `Vercel Preview Comments` corren siempre.
+  - `revalidate` sale "skipping" en el PR.
 - El PR completa la plantilla `.github/PULL_REQUEST_TEMPLATE.md`, que trae el checklist de masterclasses.
 - Commits: `type(scope): descripción en español, en minúscula`. El scope es la sección o el componente que cambia (`live`, `henry-live`, `masterclass`, `live-sessions`, `mail`, `landing-…`). Ejemplo: `feat(live): portadas nuevas de los 4 lives de enero 2027`.
-- Merge a `main` = deploy de producción en Vercel.
+- Merge a `main` = deploy de producción en Vercel (integración de git), en menos de un minuto. Producción: `https://recursos.soyhenry.com`.
 - Cuando el deploy termina, `revalidate-masterclasses.yml` y `revalidate-guias.yml` le avisan a soyhenry.com, que toma el cambio en segundos (o en una hora como mucho).
 - No hace falta ningún deploy de soyhenry.com.
 
 ## CI
 
-- `validate-masterclasses.yml` y `validate-guias.yml` corren los validadores en cada PR o push que toque el JSON, las imágenes o los PDFs. Bloquean si el JSON no cumple.
+- `validate-masterclasses.yml` y `validate-guias.yml` corren los validadores en cada PR o push que toque el JSON, las imágenes o los PDFs. Fallan si el JSON no cumple el contrato. No son checks requeridos, pero un rojo quiere decir que soyhenry.com va a descartar esa entrada.
 - `masterclasses-reminder.yml` avisa en el PR cuando un cambio toca una masterclass por fuera del JSON. No bloquea.
 - Los workflows de revalidación usan los secrets `MASTERCLASSES_REVALIDATE_SECRET` y `GUIDES_REVALIDATE_SECRET`. Sin ellos no fallan: solo avisan que falta el secret.
 
@@ -107,7 +109,7 @@ Antes de escribir una masterclass nueva en `masterclasses.json`:
   ```
 
   También sirve el run de `revalidate-*` sobre `main`, que termina en `{"revalidated":true}`.
-- **Para chequear producción alcanza con un solo request.**
+- **Health check:** un solo request a `https://recursos.soyhenry.com/masterclasses.json` o `/guias.json`, que tienen que responder 200 con el cambio.
 
 ## Entorno en el sandbox de Factory
 
