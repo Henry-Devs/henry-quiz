@@ -30,9 +30,10 @@ git diff --name-status origin/main HEAD | node scripts/check-masterclasses-touch
   3. corré el validador.
   
   Qué va en cada campo: [MASTERCLASSES.md](MASTERCLASSES.md).
-- Una masterclass con `landing` en el JSON tiene su página sola en soyhenry.com, y su `landing-*.html` de este repo, si existe, no se edita: ese cambio no llega a soyhenry.com.
-- ⚠️ a confirmar: hay masterclasses sin `landing` en el JSON cuya `landing-*.html` sigue publicada sin redirect (por ejemplo `landing-mcp-wallbit.html`). El CLAUDE.md anterior decía que la única HTML publicada era la de AI Engineering 101. Antes de editar una `landing-*.html`, mirá si `vercel.json` la redirige y si la masterclass tiene `landing` en el JSON.
-- Cuando una landing HTML de masterclass deja de usarse, su slug se suma a la regla de redirect de `vercel.json`.
+- Las `landing-*.html` de masterclasses no se editan: un cambio de contenido de una masterclass va al JSON.
+  - Si la masterclass tiene `landing` en el JSON, su página la arma soyhenry.com y el HTML de este repo, si existe, no llega al sitio.
+  - Las masterclasses viejas sin `landing` en el JSON (todas con fecha pasada) siguen sirviendo su `landing-*.html` desde este repo, sin redirect en `vercel.json`. Son historial de lives que ya pasaron.
+  - Agregarles un redirect es una tarea aparte. Se hace en `vercel.json`, con la regla de las masterclasses.
 
 ### Regla dura: el form de HubSpot y los campos se piden antes de cargar
 
@@ -83,7 +84,7 @@ Antes de escribir una masterclass nueva en `masterclasses.json`:
 
 - La rama base es `main`. Un agente trabaja en una rama y abre un PR, que lo revisa y mergea una persona. ⚠️ a confirmar: el CLAUDE.md anterior decía "commit y push a `main`", y buena parte del contenido entra así, pusheado directo por personas de contenido.
 - El PR completa la plantilla `.github/PULL_REQUEST_TEMPLATE.md`, que trae el checklist de masterclasses.
-- Commits en Conventional Commits con scope: `feat(live): …`, `fix(landing): …`, `feat(mail): …`, `docs(live-sessions): …`. ⚠️ a confirmar el idioma: la mayoría está en español y en minúscula, y algunos en inglés con mayúscula.
+- Commits: `type(scope): descripción en español, en minúscula`. El scope es la sección o el componente que cambia (`live`, `henry-live`, `masterclass`, `live-sessions`, `mail`, `landing-…`). Ejemplo: `feat(live): portadas nuevas de los 4 lives de enero 2027`.
 - Merge a `main` = deploy de producción en Vercel.
 - Cuando el deploy termina, `revalidate-masterclasses.yml` y `revalidate-guias.yml` le avisan a soyhenry.com, que toma el cambio en segundos (o en una hora como mucho).
 - No hace falta ningún deploy de soyhenry.com.
@@ -115,7 +116,7 @@ Antes de escribir una masterclass nueva en `masterclasses.json`:
 
 ## Prohibiciones
 
-- Editar una `landing-*.html` que `vercel.json` redirige, o meter contenido de una masterclass o guía en HTML en lugar del JSON.
+- Editar las `landing-*.html` de masterclasses o guías (ver sus secciones), o meter contenido de una masterclass o guía en HTML en lugar del JSON.
 - Inventar o reutilizar un `formId`, cambiar un `slug` publicado, o cambiar `masterclass_nombre` con la campaña corriendo.
 - Borrar o reemplazar archivos de `mail/`, o imágenes y PDFs ya publicados.
 - Hacer polling contra `recursos.soyhenry.com`.
