@@ -18,7 +18,7 @@ archivo.
 ```bash
 node scripts/validate-masterclasses.mjs     # tiene que terminar en ✓
 node scripts/validate-guias.mjs             # tiene que terminar en ✓
-git diff --name-status origin/main HEAD | node scripts/check-masterclasses-touched.mjs   # avisa si tocaste una masterclass por fuera del JSON
+git diff --name-status origin/staging HEAD | node scripts/check-masterclasses-touched.mjs   # avisa si tocaste una masterclass por fuera del JSON
 ```
 
 ## Masterclasses: `masterclasses.json`
@@ -79,7 +79,7 @@ Son datos de producto: no se infieren ni se copian de otra masterclass.
 
 ## Ramas, commits y deploy
 
-- La rama base es `main`. Los cambios de un agente entran por PR. `main` no tiene ruleset ni protección, y recibe también commits directos del equipo de contenido, así que avanza seguido. Quién aprueba y mergea lo define el Project en Factory.
+- La rama base es `staging`: los cambios de un agente salen de `origin/staging` y entran por PR a `staging`, que tiene su propio preview en Vercel. `main` es producción y recibe el cambio en un PR aparte desde `staging`. Ninguna de las dos tiene ruleset ni protección. Quién aprueba y mergea cada PR lo define el Project en Factory.
 - Los PR se mergean con merge commit (`Merge pull request #N`).
 - Checks del PR: no hay checks requeridos.
   - `validate` (validadores) y `reminder` corren según los archivos tocados.
